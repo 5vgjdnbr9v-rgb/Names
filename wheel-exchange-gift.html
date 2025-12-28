@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<title>Wheel of Fortune — Exchange Gift</title>
+<style>
+body{font-family:Arial;background:#103047;color:#fff;margin:0;padding:0}
+.container{max-width:520px;margin:25px auto;background:#0f1d2c;padding:20px;border-radius:14px;box-shadow:0 0 18px rgba(0,0,0,.35)}
+h2{text-align:center;margin-top:0}
+input,button{width:100%;padding:10px;margin-top:8px;font-size:16px;border-radius:8px;border:none}
+button{background:#2bd36b;color:#062014;font-weight:700}
+button:disabled{background:#4e5b64;color:#999}
+.result{margin-top:15px;font-weight:bold;font-size:18px;text-align:center}
+canvas{display:block;margin:18px auto;background:#0b2538;border-radius:50%;}
+.note{font-size:12px;opacity:.8;text-align:center;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="container">
+<h2>🎁 Exchange Gift — Wheel of Fortune</h2>
+<p>Type your name, then spin. Each person can spin only once. (Relatives are not paired.)</p>
+<input id="nameInput" placeholder="Enter your name" />
+<button id="spinBtn" onclick="spin()">SPIN THE WHEEL</button>
+<canvas id="wheel" width="320" height="320"></canvas>
+<div id="result" class="result"></div>
+<p class="note">Keep your result private — ₱200 budget</p>
+</div>
+
+<script>
+// --- Participants ---
+const names = [
+"ANALOU","JUNNY","PAR2X","ENTING","TIYANG",
+"SAI","HANES","ELSA","NARDO",
+"Steve","Princess","Jhuck","Cita","Lalay","Tam2x","Girlie","Lincoln","Jay",
+"Jennifer","Carda","Aaron","Chantelle","Jaquelou",
+"Nelia","Nicole",
+"Aila","Jockey","Vince","Liling","Leilan","Zaphrina","Zayden","Talen","Enrique Jhay","Mitch","Chloe",
+"Angel Grace","Christ Nina",
+"Zandro","Bon","Tats","Reyanth","Jove"
+];
+
+// --- Family (cannot match) ---
+const GROUPS = [
+["ANALOU","JUNNY","PAR2X","ENTING","TIYANG"],
+["SAI","HANES","ELSA","NARDO"],
+["Steve","Princess","Jhuck","Cita","Lalay","Tam2x","Girlie","Lincoln","Jay"],
+["Jennifer","Carda","Aaron","Chantelle","Jaquelou"],
+["Nelia","Nicole"],
+["Aila","Jockey","Vince","Liling","Leilan","Zaphrina","Zayden","Talen","Enrique Jhay","Mitch","Chloe"],
+["Angel Grace","Christ Nina"],
+["Zandro","Bon","Tats","Reyanth","Jove"]
+];
+const areRelatives=(a,b)=>GROUPS.some(g=>g.includes(a)&&g.includes(b));
+
+// --- Generate fixed valid matches ---
+function generatePairs(){
+  let rec, tries=0;
+  while(true){
+    rec=[...names].sort(()=>Math.random()-0.5);
+    let bad=false;
+    for(let i=0;i<names.length;i++){
+      if(names[i]===rec[i] || areRelatives(names[i],rec[i])){bad=true;break;}
+    }
+    if(!bad||tries++>6000) break;
+  }
+  return Object.fromEntries(names.map((n,i)=>[n,rec[i]]));
+}
+const pairs = generatePairs();
+
+// --- Wheel setup ---
+const canvas=document.getElementById("wheel");
+const ctx=canvas.getContext("2d");
+let slices = names.slice(); // labels shown on wheel
+const colors = ["#3ddc97","#f4d35e","#ee964b","#61dafb","#c3f73a","#ff9aa2","#9dd9d2","#d4a5ff"];
+
+function drawWheel(highlightIndex=-1){
+  const cx=canvas.width/2, cy=canvas.height/2;
+  const r=150, angleStep=2*Math.PI/slices.length;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for(let i=0;i<slices.length;i++){
+    const a0=i*angleStep, a1=a0+angleStep;
+    ctx.beginPath();ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy,r,a0,a1);
+    ctx.fillStyle = (i===highlightIndex) ? "#ffffff" : colors[i%colors.length];
+    ctx.fill();ctx.closePath();
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(a0+angleStep/2);
+    ctx.fillStyle = (i===highlightIndex) ? "#000" : "#000";
+    ctx.font="12px Arial";
+    ctx.textAlign="right";
+    ctx.fillText(slices[i], r-10, 4);
+    ctx.restore();
+  }
+  // pointer
+  ctx.fillStyle="#ff3b3b";
+  ctx.beginPath();ctx.moveTo(cx,cy-r-4);ctx.lineTo(cx-12,cy-r+18);ctx.lineTo(cx+12,cy-r+18);ctx.fill();
+}
+drawWheel();
+
+// --- Track who already spun ---
+const used = new Set();
+
+let spinning=false, currentAngle=0, targetAngle=0, spinUser="";
+function spin(){
+  const input=document.getElementById("nameInput").value.trim();
+  const box=document.getElementById("result");
+  if(!input){box.textContent="Enter your name first.";return;}
+  if(!pairs[input]){box.textContent="Name not found. Use exact spelling.";return;}
+  if(used.has(input)){box.textContent="You already spun. Only one spin allowed.";return;}
+  if(spinning){return;}
+  spinUser=input;
+  document.getElementById("spinBtn").disabled=true;
+  box.textContent="Spinning...";
+  spinning=true;
+
+  const rnd=Math.random();
+  targetAngle=currentAngle + 6*Math.PI + rnd*2*Math.PI;
+  animate();
+}
+function animate(){
+  const box=document.getElementById("result");
+  const diff=targetAngle-currentAngle;
+  const step=Math.max(diff*0.15,0.02);
+  currentAngle += step;
+  const norm=(currentAngle%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
+  const idx = Math.floor(slices.length - (norm/(2*Math.PI))*slices.length) % slices.length;
+  drawWheel(idx);
+
+  if(currentAngle < targetAngle-0.01){
+    requestAnimationFrame(animate);
+  } else {
+    spinning=false;
+    const input=spinUser;
+    used.add(input);
+    document.getElementById("spinBtn").disabled=false;
+    const match = pairs[input];
+    box.textContent = "✨ "+input+" will give a gift to → "+match+" (₱200)";
+  }
+}
+</script>
+</body>
+</html>
